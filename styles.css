@@ -1038,6 +1038,32 @@ textarea.inp { min-height: 86px; resize: vertical; font-size: 13px; }
   gap: 8px;
 }
 
+/* ---------- Segmented Pill (Savings / Investments) ---------- */
+.seg-pill {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--r-pill);
+  background: var(--bg-soft);
+  margin: 0 0 12px;
+}
+.seg-pill button {
+  border: 0;
+  border-radius: var(--r-pill);
+  padding: 9px 12px;
+  background: transparent;
+  color: var(--text-soft);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.seg-pill button.on {
+  background: var(--ink);
+  color: #ffffff;
+}
+
 /* ---------- Toast ---------- */
 .toast {
   position: fixed;

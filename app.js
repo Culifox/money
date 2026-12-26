@@ -74,12 +74,19 @@ const defaultCats = () => [
   ['study', 'Обучение', '📚']
 ].map((c, i) => ({ id: c[0], name: c[1], emoji: c[2], color: PALETTE[i % PALETTE.length] }));
 
+const INVEST_GROUPS = [
+  { id: 'funds', name: 'Фонды', emo: '📊', color: '#d6cceb' },
+  { id: 'crypto', name: 'Криптовалюта', emo: '🪙', color: '#c9d89c' },
+  { id: 'stocks', name: 'Акции и другое', emo: '📈', color: '#c9d9e3' }
+];
+
 function finEmpty() {
   return {
     months: {},
     goal: null,
     expected: [],
     accounts: [],
+    invest: [],
     fixed: [],
     subs: [],
     cats: defaultCats(),
@@ -116,6 +123,7 @@ function finMigrate() {
   if (!state.months) state.months = {};
   if (!Array.isArray(state.expected)) state.expected = [];
   if (!Array.isArray(state.accounts)) state.accounts = [];
+  if (!Array.isArray(state.invest)) state.invest = [];
   if (!Array.isArray(state.fixed)) state.fixed = [];
   if (!Array.isArray(state.subs)) state.subs = [];
   if (!Array.isArray(state.cats) || !state.cats.length) state.cats = defaultCats();
@@ -140,6 +148,7 @@ function finMigrate() {
 
 let state = finEmpty();
 let activeTab = 'income';
+let saveSub = 'savings';
 let finMonth = nowMonth();
 let chartYear = new Date().getFullYear();
 let formCfg = null;
@@ -528,21 +537,97 @@ function yearlyChartHtml(year) {
   </div>`;
 }
 
-/* ---------- Вкладка: Копилка (Накопления) ---------- */
+/* ---------- Вкладка: Копилка (Накопления и Инвестиции) ---------- */
+function saveSegHtml() {
+  return `<div class="seg-pill" role="tablist">
+    <button type="button" class="${saveSub === 'savings' ? 'on' : ''}" data-act="savesub" data-id="savings">Сбережения</button>
+    <button type="button" class="${saveSub === 'invest' ? 'on' : ''}" data-act="savesub" data-id="invest">Инвестиции</button>
+  </div>`;
+}
+
+function viewInvest() {
+  const items = state.invest || [];
+  const totalInv = total(items, x => x.amount);
+  const byGroup = INVEST_GROUPS.map(g => {
+    const list = items.filter(x => (x.group || 'stocks') === g.id);
+    return { g, list, sum: total(list, x => x.amount) };
+  });
+
+  let html = pageHead('Копилка', 'инвестиции и активы', false) + saveSegHtml() + heroCard({
+    stamp: items.length + '\u00A0' + plural(items.length, 'позиция', 'позиции', 'позиций'),
+    label: 'Портфель инвестиций',
+    num: usd(totalInv),
+    of: '≈ ' + byn(totalInv * state.rate) + ' · фонды, крипта и акции',
+    pct: null,
+    pill: byGroup.filter(x => x.sum > 0).map(x => x.g.name + ' ' + Math.round(totalInv ? (x.sum / totalInv) * 100 : 0) + '%').join(' · ') || 'добавь первую позицию',
+    act: 'invadd',
+    btn: '+ Позиция'
+  });
+
+  if (totalInv > 0) {
+    const R = 52, C = 2 * Math.PI * R;
+    let acc = 0;
+    const parts = byGroup.filter(x => x.sum > 0);
+    const circles = parts.map(x => {
+      const len = (x.sum / totalInv) * C;
+      const seg = `<circle cx="70" cy="70" r="${R}" fill="none" stroke="${x.g.color}" stroke-width="24" stroke-dasharray="${len.toFixed(2)} ${(C - len).toFixed(2)}" stroke-dashoffset="${(-acc).toFixed(2)}"/>`;
+      acc += len;
+      return seg;
+    }).join('');
+    html += `<div class="chart-card">
+      <svg viewBox="0 0 140 140" width="156" height="156" aria-label="Распределение инвестиций">
+        <g transform="rotate(-90 70 70)">${circles}</g>
+        <text x="70" y="68" text-anchor="middle" font-size="16" font-weight="700" fill="#18181b">${money(totalInv)}</text>
+        <text x="70" y="84" text-anchor="middle" font-size="10" font-weight="700" fill="#6c6a66">USD</text>
+      </svg>
+      <div class="legend">
+        ${parts.map(x => `<div class="lg" style="cursor:default">
+          <i style="background:${x.g.color}"></i>
+          <span>${x.g.emo} ${esc(x.g.name)}</span>
+          <em>${Math.round(x.sum / totalInv * 100)}%</em>
+          <b>${usd(x.sum)}</b>
+        </div>`).join('')}
+      </div>
+    </div>`;
+  } else {
+    html += `<div class="empty"><div class="empty-word">Портфель</div>Добавь фонды, криптовалюту или акции — здесь появится распределение.</div>`;
+  }
+
+  byGroup.forEach(({ g, list, sum }) => {
+    html += `<div class="section-label"><span>${g.emo} ${esc(g.name)}</span><b>${list.length ? usd(sum) : 'пусто'}</b></div>`;
+    if (list.length) {
+      html += `<div class="list-card">${list.map(x => finRow({
+        act: 'edit',
+        id: 'inv:' + x.id,
+        emo: g.emo,
+        name: x.name,
+        meta: x.note || ('≈ ' + byn((x.amount || 0) * state.rate)),
+        amt: usd(x.amount || 0)
+      })).join('')}</div>`;
+    } else {
+      html += `<div class="note-box soft">В разделе «${esc(g.name)}» пока ничего нет.</div>`;
+    }
+  });
+
+  html += `<button type="button" class="btn matcha" data-act="invadd">+ Добавить в инвестиции</button>`;
+  return html;
+}
+
 function viewSavings() {
+  if (saveSub === 'invest') return viewInvest();
   const g = state.goal;
   const saved = total(state.accounts, a => a.amount);
   const exp = total(state.expected, e => e.amount);
   let html = '';
 
   if (!g) {
-    html += pageHead('Копилка', 'цель и накопления', false) + `<div class="empty"><div class="empty-word">Цель?</div>Цель накоплений пока не задана.</div>
+    html += pageHead('Копилка', 'цель и накопления', false) + saveSegHtml() + `<div class="empty"><div class="empty-word">Цель?</div>Цель накоплений пока не задана.</div>
       <button type="button" class="btn matcha" data-act="goalset">Поставить цель</button>`;
   } else {
     const left = Math.max(0, g.amount - saved);
     const n = g.deadline ? Math.max(1, mDiff(nowMonth(), g.deadline)) : null;
     const pct = g.amount ? (saved / g.amount) * 100 : 0;
-    html += pageHead('Копилка', g.name, false) + heroCard({
+    html += pageHead('Копилка', g.name, false) + saveSegHtml() + heroCard({
       ringColor: '#c9d89c',
       stamp: g.deadline ? 'до ' + mNameGen(g.deadline) : 'без срока',
       label: '🎯 ' + g.name,
@@ -1139,11 +1224,37 @@ function savingsMonthForm(key) {
   });
 }
 
+function investForm(it) {
+  formSheet({
+    title: it ? 'Изменить позицию' : 'Новая инвестиция',
+    ok: it ? 'Сохранить' : 'Добавить',
+    fields: [
+      { key: 'name', ph: 'Например, ETF, Bitcoin или акция компании', value: it && it.name },
+      { key: 'amount', ph: 'Текущая сумма, $', mode: 'num', value: it && it.amount },
+      { key: 'note', ph: 'Заметка (количество, тикер, брокер)', value: it && it.note, after: true }
+    ],
+    chips: [{
+      key: 'group',
+      value: it && it.group ? it.group : 'stocks',
+      items: INVEST_GROUPS.map(g => [g.id, g.emo + ' ' + g.name])
+    }],
+    valid: v => !!v.name && parseNum(v.amount) >= 0,
+    save: v => {
+      const data = { name: v.name, amount: parseNum(v.amount), group: v.group, note: v.note };
+      if (it) Object.assign(it, data);
+      else (state.invest = state.invest || []).push(Object.assign({ id: newId() }, data));
+    },
+    del: it ? () => { state.invest = (state.invest || []).filter(x => x !== it); } : null
+  });
+}
+
 function openAdd() {
   if (activeTab === 'income') incomeForm(finMonth);
   else if (activeTab === 'loan') {
     if (state.loan.balance) payForm();
     else handleAct('loanset');
+  } else if (activeTab === 'savings' && saveSub === 'invest') {
+    investForm();
   } else if (activeTab === 'savings') {
     formSheet({
       title: 'Добавить в накопления',
@@ -1252,6 +1363,12 @@ function handleAct(act, id) {
       valid: v => !!v.name && pos(v.amount) && (v.deadline === '' || /^\d{4}-\d{2}$/.test(v.deadline)),
       save: v => { state.goal = { name: v.name, amount: parseNum(v.amount), deadline: v.deadline }; }
     });
+  } else if (act === 'savesub') {
+    saveSub = id === 'invest' ? 'invest' : 'savings';
+    buzz('light');
+    render();
+  } else if (act === 'invadd') {
+    investForm();
   } else if (act === 'savadd') {
     savingsMonthForm(null);
   } else if (act === 'rateset') {
@@ -1300,6 +1417,7 @@ function handleAct(act, id) {
     const key = id.slice(4);
     const by = list => (list || []).find(x => x.id === key);
     if (kind === 'inc') incomeForm(finMonth, by(monGet(finMonth).items));
+    else if (kind === 'inv') investForm(by(state.invest));
     else if (kind === 'acc') simpleForm(state.accounts, by(state.accounts), { edit: 'Изменить счёт', namePh: 'Название', amountPh: 'Сумма, $' });
     else if (kind === 'exp') simpleForm(state.expected, by(state.expected), { edit: 'Ожидаемые деньги', namePh: 'Название', amountPh: 'Сумма, $' });
     else if (kind === 'fix') simpleForm(state.fixed, by(state.fixed), { edit: 'Постоянный расход', namePh: 'Название', amountPh: 'Сумма в месяц, BYN', stop: true, cats: true });

@@ -169,6 +169,7 @@ function saveLocalOnly() {
 
 function save() {
   saveLocalOnly();
+  if (typeof cloudTouch === 'function') cloudTouch();
   if (typeof syncTouch === 'function') syncTouch();
 }
 
@@ -828,19 +829,39 @@ function viewLoan() {
 function viewData() {
   const monthsCount = Object.keys(state.months).length;
   const saved = total(state.accounts, a => a.amount);
-  let html = pageHead('Данные', 'синхронизация и копии', false) + heroCard({
+  let html = pageHead('Данные', 'аккаунт и облако', false) + heroCard({
     tone: 'lavender',
-    stamp: syncOn() ? 'облако' : 'локально',
+    stamp: cloudOn() ? 'в облаке' : 'локально',
     label: 'Хранение и курс',
     num: '1 $ = ' + String(state.rate).replace('.', ',') + ' BYN',
     of: 'месяцев в базе: ' + monthsCount + ' · счетов: ' + state.accounts.length + ' (' + usd(saved) + ')',
     pct: null,
-    pill: syncOn() ? 'Google Диск подключён' : 'хранится на устройстве',
+    pill: cloudOn() ? authUser.email : 'хранится на устройстве',
     act: 'rateset',
     btn: 'Курс $'
   });
 
-  html += `<div class="lab-bar dark"><span>Синхронизация с Google Диском</span><em>код MD1.</em></div>`;
+  html += `<div class="lab-bar dark"><span>Аккаунт и сохранение в облаке</span><em>Supabase</em></div>`;
+  if (!cloudOn()) {
+    html += `<div class="card">
+      <div class="meta" style="font-size:13px;color:var(--text-soft);margin-bottom:10px;line-height:1.45">
+        Войди или зарегистрируйся по email и&nbsp;паролю — все доходы, расходы, копилка и&nbsp;кредит будут сохраняться в&nbsp;облаке и&nbsp;открываться с&nbsp;любого устройства.
+      </div>
+      <button type="button" class="btn matcha" data-act="authOpen">Войти в аккаунт</button>
+      <button type="button" class="btn ghost" data-act="authSignup">Создать аккаунт</button>
+    </div>`;
+  } else {
+    html += `<div class="card">
+      <div class="note-box lavender" style="margin-bottom:10px">
+        <b>${esc(authUser.email)}</b><br>
+        <span id="cloudStatus" style="font-size:12px;color:var(--text-soft)">${esc(cloudStatusText())}</span>
+      </div>
+      <button type="button" class="btn matcha" data-act="cloudSyncNow">Синхронизировать сейчас</button>
+      <button type="button" class="btn danger" data-act="authOut">Выйти из аккаунта</button>
+    </div>`;
+  }
+
+  html += `<div class="lab-bar lavender"><span>Синхронизация с Google Диском</span><em>код MD1.</em></div>`;
   if (!syncOn()) {
     html += `<div class="card">
       <div class="meta" style="font-size:13px;color:var(--text-soft);margin-bottom:8px;line-height:1.45">
@@ -890,6 +911,7 @@ function formSheet(cfg) {
       f.mode === 'num' ? 'inputmode="decimal"' :
       f.mode === 'month' ? 'type="month"' :
       f.mode === 'date' ? 'type="date"' :
+      f.mode === 'password' ? 'type="password"' :
       `maxlength="${f.max || 80}"`
     } placeholder="${esc(f.ph || '')}" autocomplete="off" value="${esc(f.value == null ? '' : f.value)}">`;
 
@@ -1286,6 +1308,14 @@ function handleAct(act, id) {
     else if (kind === 'pay') payForm(by(L.payments));
     else if (kind === 'ext') extraForm(by(L.extras));
     else if (kind === 'sav') savingsMonthForm(key);
+  } else if (act === 'authOpen') {
+    openAuthSheet('signin');
+  } else if (act === 'authSignup') {
+    openAuthSheet('signup');
+  } else if (act === 'authOut') {
+    authSignOut();
+  } else if (act === 'cloudSyncNow') {
+    cloudPull(false);
   } else if (act === 'syncConnect') {
     const el = $('syncCode');
     syncConnect(el ? el.value : '');
@@ -1424,6 +1454,7 @@ $('addTopBtn').addEventListener('click', openAdd);
 /* ---------- Старт ---------- */
 load();
 render();
+if (typeof authStart === 'function') authStart();
 syncStart();
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('./sw.js').catch(() => {});

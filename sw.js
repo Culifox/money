@@ -1,9 +1,11 @@
-const CACHE = 'money-v6';
+const CACHE = 'money-v7';
 const ASSETS = [
   './',
   './index.html',
   './styles.css',
+  './supabase.min.js',
   './seed.js',
+  './auth.js',
   './sync.js',
   './app.js',
   './manifest.webmanifest',
@@ -23,6 +25,7 @@ self.addEventListener('activate', e => {
 
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
+  if (e.request.url.includes('supabase.co')) return;
   e.respondWith(
     caches.match(e.request).then(cached => {
       const fetched = fetch(e.request).then(res => {

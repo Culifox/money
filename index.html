@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Деньги</title>
+  <meta name="description" content="Личные финансы: доходы, расходы, накопления по месяцам и кредит" />
+  <meta name="theme-color" content="#f6f4ef" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Деньги" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,500;0,600;0,700;0,800;1,700&display=swap" rel="stylesheet" />
+  <link rel="manifest" href="manifest.webmanifest?v=5" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=5" />
+  <link rel="icon" type="image/svg+xml" href="icon.svg?v=5" />
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=5" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <div class="bg-glow" aria-hidden="true"></div>
+
+    <header class="top-bar" aria-label="Верхняя панель">
+      <button type="button" class="brand-pill" id="brandBtn" title="Доходы">
+        <span class="brand-dot">$</span>
+        <span>Деньги</span>
+      </button>
+      <div class="top-actions">
+        <button type="button" class="rate-pill" id="ratePill" title="Изменить курс доллара">1 $ = 3 BYN</button>
+        <button type="button" class="add-fab" id="addTopBtn" aria-label="Добавить">+ Добавить</button>
+      </div>
+    </header>
+
+    <main id="app-main" class="app-main"></main>
+
+    <div class="dock-wrap">
+      <nav class="bottom-nav" aria-label="Основная навигация">
+        <button type="button" class="nav-btn is-active" data-tab="income" aria-label="Доходы">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="M6 11l6-6 6 6"/></svg>
+          <span>Доходы</span>
+        </button>
+        <button type="button" class="nav-btn" data-tab="costs" aria-label="Расходы">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M12 4v8l5 3"/></svg>
+          <span>Расходы</span>
+        </button>
+        <button type="button" class="nav-btn" data-tab="savings" aria-label="Копилка">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="12" rx="3"/><path d="M3 10.5h18"/><circle cx="16.5" cy="14" r="1"/></svg>
+          <span>Копилка</span>
+        </button>
+        <button type="button" class="nav-btn" data-tab="loan" aria-label="Кредит">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v9a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-9"/><path d="M9.5 20v-5.5h5V20"/></svg>
+          <span>Кредит</span>
+        </button>
+        <button type="button" class="nav-btn" data-tab="data" aria-label="Данные">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M4 12h10M4 17h16"/><circle cx="17" cy="12" r="2.3"/></svg>
+          <span>Данные</span>
+        </button>
+      </nav>
+    </div>
+  </div>
+
+  <div class="sheet-backdrop" id="sheetBackdrop" hidden>
+    <div class="sheet" id="sheet" role="dialog" aria-modal="true"></div>
+  </div>
+
+  <div id="toast" class="toast" hidden></div>
+
+  <script src="seed.js"></script>
+  <script src="sync.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

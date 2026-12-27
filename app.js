@@ -87,6 +87,7 @@ function finEmpty() {
     expected: [],
     accounts: [],
     invest: [],
+    wealth: { step: 5, cur: '$', done: [] },
     fixed: [],
     subs: [],
     cats: defaultCats(),
@@ -124,6 +125,10 @@ function finMigrate() {
   if (!Array.isArray(state.expected)) state.expected = [];
   if (!Array.isArray(state.accounts)) state.accounts = [];
   if (!Array.isArray(state.invest)) state.invest = [];
+  if (!state.wealth || typeof state.wealth !== 'object') state.wealth = { step: 5, cur: '$', done: [] };
+  if (!Array.isArray(state.wealth.done)) state.wealth.done = [];
+  if (!state.wealth.step || state.wealth.step <= 0) state.wealth.step = 5;
+  if (!state.wealth.cur) state.wealth.cur = '$';
   if (!Array.isArray(state.fixed)) state.fixed = [];
   if (!Array.isArray(state.subs)) state.subs = [];
   if (!Array.isArray(state.cats) || !state.cats.length) state.cats = defaultCats();
@@ -537,12 +542,54 @@ function yearlyChartHtml(year) {
   </div>`;
 }
 
-/* ---------- Вкладка: Копилка (Накопления и Инвестиции) ---------- */
+/* ---------- Вкладка: Копилка (Сбережения, Инвестиции, 52 недели) ---------- */
 function saveSegHtml() {
-  return `<div class="seg-pill" role="tablist">
+  return `<div class="seg-pill three" role="tablist">
     <button type="button" class="${saveSub === 'savings' ? 'on' : ''}" data-act="savesub" data-id="savings">Сбережения</button>
     <button type="button" class="${saveSub === 'invest' ? 'on' : ''}" data-act="savesub" data-id="invest">Инвестиции</button>
+    <button type="button" class="${saveSub === 'wealth' ? 'on' : ''}" data-act="savesub" data-id="wealth">52 недели</button>
   </div>`;
+}
+
+function viewWealth() {
+  const w = state.wealth;
+  const doneSet = new Set(w.done || []);
+  const amtOf = n => n * w.step;
+  const fmt = n => money(n) + '\u00A0' + w.cur;
+  const goal = amtOf(1378); // 1+2+...+52 = 1378
+  const saved = total(Array.from(doneSet), n => amtOf(n));
+  const pct = goal ? (saved / goal) * 100 : 0;
+  let nextWeek = null;
+  for (let n = 1; n <= 52; n++) { if (!doneSet.has(n)) { nextWeek = n; break; } }
+
+  let html = pageHead('Копилка', '52 недели богатства', false) + saveSegHtml() + heroCard({
+    stamp: doneSet.size + ' из 52',
+    label: '52 недели богатства',
+    num: fmt(saved),
+    of: 'из ' + fmt(goal) + ' за год · шаг ' + fmt(w.step),
+    pct,
+    ringLabel: 'готово',
+    pill: doneSet.size === 52 ? 'челлендж закрыт 🎉' : ('осталось ' + fmt(goal - saved)),
+    act: 'wset',
+    btn: 'Шаг и валюта'
+  });
+
+  html += `<div class="stats-grid">
+    ${statTile(String(doneSet.size), 'недель закрыто', 'accent-matcha')}
+    ${statTile(String(52 - doneSet.size), 'осталось')}
+    ${statTile(nextWeek ? fmt(amtOf(nextWeek)) : '—', nextWeek ? (nextWeek + '-я неделя') : 'всё готово')}
+  </div>`;
+
+  let jars = '';
+  for (let n = 1; n <= 52; n++) {
+    const full = doneSet.has(n);
+    jars += `<button type="button" class="jar${full ? ' full' : ''}" data-act="wjar" data-id="${n}">
+      <i></i><b>${money(amtOf(n))}</b><span>${full ? '✓' : n + ' нед'}</span>
+    </button>`;
+  }
+  html += `<div class="section-label"><span>Нажми на неделю, чтобы отметить</span><b>${esc(w.cur)}</b></div>`;
+  html += `<div class="jars">${jars}</div>`;
+  return html;
 }
 
 function viewInvest() {
@@ -615,6 +662,7 @@ function viewInvest() {
 
 function viewSavings() {
   if (saveSub === 'invest') return viewInvest();
+  if (saveSub === 'wealth') return viewWealth();
   const g = state.goal;
   const saved = total(state.accounts, a => a.amount);
   const exp = total(state.expected, e => e.amount);
@@ -910,80 +958,40 @@ function viewLoan() {
   return html + `<div class="note-box soft">Расчёт ориентировочный: банк считает проценты по&nbsp;дням, а&nbsp;ставка после льготного периода плавающая.</div>`;
 }
 
-/* ---------- Вкладка: Данные и синхронизация ---------- */
+/* ---------- Вкладка: Данные (только самое важное) ---------- */
 function viewData() {
-  const monthsCount = Object.keys(state.months).length;
-  const saved = total(state.accounts, a => a.amount);
-  let html = pageHead('Данные', 'аккаунт и облако', false) + heroCard({
-    tone: 'lavender',
-    stamp: cloudOn() ? 'в облаке' : 'локально',
-    label: 'Хранение и курс',
-    num: '1 $ = ' + String(state.rate).replace('.', ',') + ' BYN',
-    of: 'месяцев в базе: ' + monthsCount + ' · счетов: ' + state.accounts.length + ' (' + usd(saved) + ')',
-    pct: null,
-    pill: cloudOn() ? authUser.email : 'хранится на устройстве',
-    act: 'rateset',
-    btn: 'Курс $'
-  });
+  let html = pageHead('Данные', 'аккаунт и копия', false);
 
-  html += `<div class="lab-bar dark"><span>Аккаунт и сохранение в облаке</span><em>Supabase</em></div>`;
+  html += `<div class="lab-bar dark"><span>Аккаунт</span><em>${cloudOn() ? 'в облаке' : 'вход'}</em></div>`;
   if (!cloudOn()) {
     html += `<div class="card">
-      <div class="meta" style="font-size:13px;color:var(--text-soft);margin-bottom:10px;line-height:1.45">
-        Войди или зарегистрируйся по email и&nbsp;паролю — все доходы, расходы, копилка и&nbsp;кредит будут сохраняться в&nbsp;облаке и&nbsp;открываться с&nbsp;любого устройства.
+      <div class="meta" style="font-size:13px;color:var(--text-soft);margin-bottom:12px;line-height:1.45">
+        Войди или создай аккаунт — данные будут сами сохраняться и&nbsp;открываться с&nbsp;любого устройства.
       </div>
       <button type="button" class="btn matcha" data-act="authOpen">Войти в аккаунт</button>
       <button type="button" class="btn ghost" data-act="authSignup">Создать аккаунт</button>
     </div>`;
   } else {
     html += `<div class="card">
-      <div class="note-box lavender" style="margin-bottom:10px">
+      <div class="note-box lavender" style="margin-bottom:12px">
         <b>${esc(authUser.email)}</b><br>
         <span id="cloudStatus" style="font-size:12px;color:var(--text-soft)">${esc(cloudStatusText())}</span>
       </div>
-      <button type="button" class="btn matcha" data-act="cloudSyncNow">Синхронизировать сейчас</button>
-      <button type="button" class="btn danger" data-act="authOut">Выйти из аккаунта</button>
+      <button type="button" class="btn matcha" data-act="cloudSyncNow">Синхронизировать</button>
+      <button type="button" class="btn danger" data-act="authOut">Выйти</button>
     </div>`;
   }
 
-  html += `<div class="lab-bar lavender"><span>Синхронизация с Google Диском</span><em>код MD1.</em></div>`;
-  if (!syncOn()) {
-    html += `<div class="card">
-      <div class="meta" style="font-size:13px;color:var(--text-soft);margin-bottom:8px;line-height:1.45">
-        Если в&nbsp;старом планировщике у&nbsp;тебя была подключена синхронизация с&nbsp;Google Диском, вставь сюда тот же код — все свежие цифры подтянутся сюда.
-      </div>
-      <textarea class="inp" id="syncCode" placeholder="Вставь сюда код синхронизации (MD1.…)"></textarea>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px">
-        <button type="button" class="btn matcha" data-act="syncConnect">Подключить</button>
-        ${navigator.clipboard && navigator.clipboard.readText ? `<button type="button" class="btn ghost" data-act="syncPaste">Вставить из буфера</button>` : ''}
-      </div>
-      <div id="syncMsg" class="lab" style="text-transform:none;letter-spacing:-0.01em;margin-top:10px"></div>
-    </div>`;
-  } else {
-    html += `<div class="card">
-      <div class="note-box lavender" style="margin-bottom:10px"><b>☁️ Статус:</b> <span id="syncStatus">${esc(syncStatusText())}</span></div>
-      <button type="button" class="btn matcha" data-act="syncNow">Синхронизировать сейчас</button>
-      <button type="button" class="btn danger" data-act="syncOff">Отключить на этом устройстве</button>
-      <div id="syncMsg" class="lab" style="text-transform:none;letter-spacing:-0.01em;margin-top:8px"></div>
-    </div>`;
-  }
-
-  html += `<div class="lab-bar peach"><span>Резервная копия и импорт</span><em>JSON</em></div>`;
-  html += `<div class="card">
-    <button type="button" class="btn lavender" data-act="exportCopy">Скопировать данные в буфер</button>
-    <button type="button" class="btn ghost" data-act="exportFile">Скачать файл резервной копии (.json)</button>
-    <button type="button" class="btn ghost" data-act="importOpen">Импортировать из JSON / старого планировщика</button>
+  html += `<div class="list-card" style="margin-top:12px">
+    ${finRow({ act: 'rateset', emo: '💱', name: 'Курс доллара', meta: 'нажми, чтобы изменить', amt: '1 $ = ' + String(state.rate).replace('.', ',') + ' BYN' })}
   </div>`;
 
-  if (window.FIN_SEED) {
-    html += `<div class="card">
-      <div class="name" style="font-weight:700;margin-bottom:4px">Стартовые данные из таблицы</div>
-      <div class="meta" style="font-size:12.5px;color:var(--text-soft);margin-bottom:10px;line-height:1.4">
-        Если хочешь сбросить всё к&nbsp;исходному переносу из планировщика (январь 2026 — май 2027, счета, подписки, кредит).
-      </div>
-      <button type="button" class="btn danger" data-act="seedReset">Загрузить данные из таблицы заново</button>
-    </div>`;
-  }
+  html += `<div class="section-label"><span>Резервная копия</span></div>`;
+  html += `<div class="card">
+    <button type="button" class="btn lavender" data-act="exportFile">Скачать файл (.json)</button>
+    <button type="button" class="btn ghost" data-act="exportCopy">Скопировать данные в буфер</button>
+    <button type="button" class="btn ghost" data-act="importOpen">Загрузить из JSON</button>
+  </div>`;
   return html;
 }
 
@@ -1255,6 +1263,8 @@ function openAdd() {
     else handleAct('loanset');
   } else if (activeTab === 'savings' && saveSub === 'invest') {
     investForm();
+  } else if (activeTab === 'savings' && saveSub === 'wealth') {
+    handleAct('wset');
   } else if (activeTab === 'savings') {
     formSheet({
       title: 'Добавить в накопления',
@@ -1364,9 +1374,27 @@ function handleAct(act, id) {
       save: v => { state.goal = { name: v.name, amount: parseNum(v.amount), deadline: v.deadline }; }
     });
   } else if (act === 'savesub') {
-    saveSub = id === 'invest' ? 'invest' : 'savings';
+    saveSub = id === 'invest' ? 'invest' : (id === 'wealth' ? 'wealth' : 'savings');
     buzz('light');
     render();
+  } else if (act === 'wjar') {
+    const n = +id;
+    const d = state.wealth.done;
+    const idx = d.indexOf(n);
+    if (idx >= 0) d.splice(idx, 1); else d.push(n);
+    buzz('medium');
+    save();
+    render();
+  } else if (act === 'wset') {
+    const w = state.wealth;
+    formSheet({
+      title: '52 недели богатства',
+      quiet: true,
+      fields: [{ key: 'step', lab: 'Шаг (сумма 1-й недели)', mode: 'num', value: w.step }],
+      chips: [{ key: 'cur', lab: 'Валюта', value: w.cur, items: [['$', '$'], ['BYN', 'BYN'], ['€', '€']] }],
+      valid: v => pos(v.step),
+      save: v => { w.step = parseNum(v.step); w.cur = v.cur; }
+    });
   } else if (act === 'invadd') {
     investForm();
   } else if (act === 'savadd') {

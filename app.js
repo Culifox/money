@@ -958,16 +958,12 @@ function viewLoan() {
   return html + `<div class="note-box soft">Расчёт ориентировочный: банк считает проценты по&nbsp;дням, а&nbsp;ставка после льготного периода плавающая.</div>`;
 }
 
-/* ---------- Вкладка: Данные (только самое важное) ---------- */
+/* ---------- Вкладка: Данные (минимум) ---------- */
 function viewData() {
-  let html = pageHead('Данные', 'аккаунт и копия', false);
+  let html = pageHead('Данные', '', false);
 
-  html += `<div class="lab-bar dark"><span>Аккаунт</span><em>${cloudOn() ? 'в облаке' : 'вход'}</em></div>`;
   if (!cloudOn()) {
     html += `<div class="card">
-      <div class="meta" style="font-size:13px;color:var(--text-soft);margin-bottom:12px;line-height:1.45">
-        Войди или создай аккаунт — данные будут сами сохраняться и&nbsp;открываться с&nbsp;любого устройства.
-      </div>
       <button type="button" class="btn matcha" data-act="authOpen">Войти в аккаунт</button>
       <button type="button" class="btn ghost" data-act="authSignup">Создать аккаунт</button>
     </div>`;
@@ -982,16 +978,11 @@ function viewData() {
     </div>`;
   }
 
-  html += `<div class="list-card" style="margin-top:12px">
-    ${finRow({ act: 'rateset', emo: '💱', name: 'Курс доллара', meta: 'нажми, чтобы изменить', amt: '1 $ = ' + String(state.rate).replace('.', ',') + ' BYN' })}
+  html += `<div class="card">
+    <button type="button" class="btn lavender" data-act="exportFile">Скачать копию (.json)</button>
+    <button type="button" class="btn ghost" data-act="exportCopy">Скопировать в буфер</button>
   </div>`;
 
-  html += `<div class="section-label"><span>Резервная копия</span></div>`;
-  html += `<div class="card">
-    <button type="button" class="btn lavender" data-act="exportFile">Скачать файл (.json)</button>
-    <button type="button" class="btn ghost" data-act="exportCopy">Скопировать данные в буфер</button>
-    <button type="button" class="btn ghost" data-act="importOpen">Загрузить из JSON</button>
-  </div>`;
   return html;
 }
 
